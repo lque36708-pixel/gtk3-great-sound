@@ -11,6 +11,7 @@ sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 from app.player import Player
 from app.searcher import Searcher
 from app.playlists import PlaylistManager
+from app.state_manager import StateManager
 from ui.window import MainWindow
 
 class GreatSoundApp(Gtk.Application):
@@ -23,15 +24,18 @@ class GreatSoundApp(Gtk.Application):
         self.player = Player()
         self.searcher = Searcher()
         self.playlist_manager = PlaylistManager()
+        self.state_manager = StateManager()
 
         # Create Window
-        self.win = MainWindow(self.player, self.searcher, self.playlist_manager)
+        self.win = MainWindow(self.player, self.searcher, self.playlist_manager, self.state_manager)
         self.add_window(self.win)
         self.win.connect("destroy", self.on_destroy)
         self.win.show_all()
 
     def on_destroy(self, widget):
         print("Shutting down Great Sound...")
+        if hasattr(self, 'win'):
+            self.win.save_state()
         if hasattr(self, 'player'):
             self.player.stop()
 

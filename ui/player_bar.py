@@ -81,6 +81,16 @@ class PlayerBar(Gtk.Box):
         self.current_duration = 0
         self.show_all()
 
+    def sync_ui(self, state=None):
+        if not state: return
+        # Volume
+        volume = state.get('volume', 100)
+        self.vol_scale.set_value(volume)
+
+        # Loop mode
+        self.loop_mode = state.get('loop_mode', 0)
+        self._update_loop_button_ui()
+
     def on_loop_clicked(self, widget):
         # Desired order: 0 (None) -> 2 (All) -> 1 (One)
         if self.loop_mode == 0:
@@ -89,9 +99,11 @@ class PlayerBar(Gtk.Box):
             self.loop_mode = 1
         else:
             self.loop_mode = 0
-            
+
         self.player.set_loop_mode(self.loop_mode)
-        
+        self._update_loop_button_ui()
+
+    def _update_loop_button_ui(self):
         image = self.loop_btn.get_image()
         if self.loop_mode == 0:
             image.set_from_icon_name("media-playlist-repeat-symbolic", Gtk.IconSize.BUTTON)
@@ -105,6 +117,7 @@ class PlayerBar(Gtk.Box):
             image.set_from_icon_name("media-playlist-repeat-song-symbolic", Gtk.IconSize.BUTTON)
             self.loop_btn.set_opacity(1.0)
             self.loop_btn.set_tooltip_text("Loop: One")
+
 
     def on_queue_clicked(self, widget):
         # Refresh queue list

@@ -85,14 +85,37 @@ class Player:
             self.current_index = index
             self._play_current()
 
+    def get_state(self):
+        """Returns the current state of the player for persistence"""
+        return {
+            'queue': self.queue,
+            'current_index': self.current_index,
+            'loop_mode': self.loop_mode,
+            'volume': self.mpv.volume,
+            'position': self.mpv.time_pos if self.mpv.time_pos else 0
+        }
+
+    def load_state(self, state):
+        """Restores static state values (queue, modes, volume)"""
+        if not state: return
+        self.queue = state.get('queue', [])
+        self.current_index = state.get('current_index', -1)
+        self.loop_mode = state.get('loop_mode', self.LOOP_NONE)
+        self.mpv.volume = state.get('volume', 100)
+        # Position needs to be handled after the song actually starts playing
+
     def _play_current(self):
         if 0 <= self.current_index < len(self.queue):
+            # STOP immediately to avoid delay from previous song while fetching new URL
+            self.mpv.stop()
             song = self.queue[self.current_index]
             if self._on_track_changed_callback:
                 self._on_track_changed_callback(song)
 
-    def play_url(self, url):
+    def play_url(self, url, paused=False):
         self.mpv.play(url)
+        if paused:
+            self.mpv.pause = True
 
     def pause(self):
         self.mpv.pause = not self.mpv.pause

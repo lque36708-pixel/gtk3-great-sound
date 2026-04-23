@@ -1,6 +1,6 @@
 import gi
 gi.require_version('Gtk', '3.0')
-from gi.repository import Gtk
+from gi.repository import Gtk, GLib
 
 from ui.sidebar import Sidebar
 from ui.player_bar import PlayerBar
@@ -9,14 +9,17 @@ from ui.pages.search import SearchPage
 from ui.pages.library import LibraryPage
 
 class MainWindow(Gtk.Window):
-    def __init__(self, player, searcher, playlist_manager):
+    def __init__(self, player, searcher, playlist_manager, state_manager):
         super().__init__(title="Great Sound")
         self.set_default_size(900, 600)
-        self.set_icon_name("multimedia-audio-player")
+        self.set_icon_name("audio-headphones-symbolic")
 
         self.player = player
         self.searcher = searcher
         self.playlist_manager = playlist_manager
+        self.state_manager = state_manager
+        self.pending_position = 0
+        self.is_restoring = False
 
         # Main Layout: Vertical Box
         main_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
@@ -60,7 +63,38 @@ class MainWindow(Gtk.Window):
             track_changed=self.on_track_changed
         )
 
+        # Restore State
+        self.restore_state()
+
         self.show_all()
+
+    def restore_state(self):
+        state = self.state_manager.load_state()
+        if state:
+            self.player.load_state(state)
+            self.player_bar.sync_ui(state)
+            self.pending_position = state.get('position', 0)
+            
+            # If there's a queue and current index, prepare to play (paused)
+            if self.player.queue and 0 <= self.player.current_index < len(self.player.queue):
+                song = self.player.queue[self.player.current_index]
+                self.player_bar.set_track_info(song['title'])
+                self.is_restoring = True
+                self.on_track_changed(song)
+
+    def save_state(self):
+        state = self.player.get_state()
+        self.state_manager.save_state(state)
+
+    def _seek_to_pending(self):
+        if self.pending_position > 0:
+            self.player.seek(self.pending_position)
+            self.pending_position = 0
+            # Ensure UI stays in pause mode if we were restoring
+            if self.is_restoring:
+                self.player_bar.set_playing(False)
+                self.is_restoring = False
+        return False # Run once
 
     def on_nav_changed(self, page_name):
         self.stack.set_visible_child_name(page_name)
@@ -93,4 +127,13 @@ class MainWindow(Gtk.Window):
             print(f"Error getting stream URL: {error}")
             return
         if stream_url:
-            self.player.play_url(stream_url)
+            # If we are restoring, we start paused
+            self.player.play_url(stream_url, paused=self.is_restoring)
+            if self.is_restoring:
+                self.player_bar.set_playing(False)
+            
+            if self.pending_position > 0:
+                # Wait for mpv to load the track before seeking
+                GLib.timeout_add(1000, self._seek_to_pending)
+            else:
+                self.is_restoring = False
