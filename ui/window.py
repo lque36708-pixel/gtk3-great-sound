@@ -1,0 +1,96 @@
+import gi
+gi.require_version('Gtk', '3.0')
+from gi.repository import Gtk
+
+from ui.sidebar import Sidebar
+from ui.player_bar import PlayerBar
+from ui.pages.home import HomePage
+from ui.pages.search import SearchPage
+from ui.pages.library import LibraryPage
+
+class MainWindow(Gtk.Window):
+    def __init__(self, player, searcher, playlist_manager):
+        super().__init__(title="Great Sound")
+        self.set_default_size(900, 600)
+        self.set_icon_name("multimedia-audio-player")
+
+        self.player = player
+        self.searcher = searcher
+        self.playlist_manager = playlist_manager
+
+        # Main Layout: Vertical Box
+        main_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
+        self.add(main_box)
+
+        # Top Section: Sidebar + Content
+        top_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=0)
+        main_box.pack_start(top_box, True, True, 0)
+
+        # Sidebar
+        self.sidebar = Sidebar(self.on_nav_changed)
+        top_box.pack_start(self.sidebar, False, False, 0)
+        
+        top_box.pack_start(Gtk.Separator(orientation=Gtk.Orientation.VERTICAL), False, False, 0)
+
+        # Stack for Pages
+        self.stack = Gtk.Stack()
+        self.stack.set_transition_type(Gtk.StackTransitionType.CROSSFADE)
+        self.stack.set_transition_duration(200)
+        top_box.pack_start(self.stack, True, True, 0)
+
+        # Initialize Pages
+        self.home_page = HomePage(self.on_nav_changed)
+        self.stack.add_titled(self.home_page, "home", "Home")
+
+        self.search_page = SearchPage(self.searcher, self.playlist_manager, self.play_song, self.add_to_queue)
+        self.stack.add_titled(self.search_page, "search", "Search")
+
+        self.library_page = LibraryPage(self.playlist_manager, self.play_song, self.play_playlist, self.add_to_queue)
+        self.stack.add_titled(self.library_page, "library", "Library")
+
+        # Bottom Section: Player Bar
+        main_box.pack_start(Gtk.Separator(orientation=Gtk.Orientation.HORIZONTAL), False, False, 0)
+        self.player_bar = PlayerBar(self.player)
+        main_box.pack_start(self.player_bar, False, False, 0)
+
+        # Connect player callbacks to UI
+        self.player.set_callbacks(
+            progress=self.player_bar.update_progress,
+            duration=self.player_bar.set_duration,
+            track_changed=self.on_track_changed
+        )
+
+        self.show_all()
+
+    def on_nav_changed(self, page_name):
+        self.stack.set_visible_child_name(page_name)
+        if page_name == "library":
+            self.library_page.refresh_playlists()
+
+    def play_song(self, song):
+        """Play a single song (clears current queue)"""
+        self.player.set_queue([song])
+
+    def add_to_queue(self, song):
+        """Add a song to the end of the queue"""
+        self.player.add_to_queue(song)
+
+    def play_playlist(self, songs, start_index=0):
+        """Play an entire playlist starting from a specific index"""
+        if songs:
+            self.player.set_queue(songs, start_index)
+
+    def on_track_changed(self, song):
+        """Called by Player when it's time to play a new song in the queue"""
+        print(f"Now playing: {song['title']}")
+        self.player_bar.set_playing(True)
+        self.player_bar.set_track_info(song['title'])
+        # Get actual stream URL
+        self.searcher.get_stream_url(song['url'], self.on_stream_url_ready)
+
+    def on_stream_url_ready(self, stream_url, error):
+        if error:
+            print(f"Error getting stream URL: {error}")
+            return
+        if stream_url:
+            self.player.play_url(stream_url)

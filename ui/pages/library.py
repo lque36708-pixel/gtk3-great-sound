@@ -1,0 +1,168 @@
+import gi
+gi.require_version('Gtk', '3.0')
+from gi.repository import Gtk, Gdk
+
+class LibraryPage(Gtk.Box):
+    def __init__(self, playlist_manager, play_callback, play_playlist_callback, add_to_queue_callback):
+        super().__init__(orientation=Gtk.Orientation.HORIZONTAL, spacing=0)
+        
+        self.playlist_manager = playlist_manager
+        self.play_callback = play_callback
+        self.play_playlist_callback = play_playlist_callback
+        self.add_to_queue_callback = add_to_queue_callback
+
+        # Left side: Playlist names
+        left_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        left_box.set_size_request(200, -1)
+        left_box.set_margin_top(10)
+        left_box.set_margin_bottom(10)
+        left_box.set_margin_start(10)
+        left_box.set_margin_end(10)
+        
+        new_pl_btn = Gtk.Button(label="+ New Playlist")
+        new_pl_btn.connect("clicked", self.on_new_playlist)
+        left_box.pack_start(new_pl_btn, False, False, 0)
+
+        self.pl_listbox = Gtk.ListBox()
+        self.pl_listbox.connect("row-selected", self.on_playlist_selected)
+        left_box.pack_start(self.pl_listbox, True, True, 0)
+        
+        self.pack_start(left_box, False, False, 0)
+        self.pack_start(Gtk.Separator(orientation=Gtk.Orientation.VERTICAL), False, False, 0)
+
+        # Right side: Songs in selected playlist
+        right_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        right_box.set_margin_top(10)
+        right_box.set_margin_bottom(10)
+        right_box.set_margin_start(10)
+        right_box.set_margin_end(10)
+        
+        # Header for playlist (Title + Play All)
+        header_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+        self.title_label = Gtk.Label()
+        self.title_label.set_markup("<span size='large' weight='bold'>Select a playlist</span>")
+        header_box.pack_start(self.title_label, False, False, 0)
+
+        self.play_all_btn = Gtk.Button.new_from_icon_name("media-playback-start", Gtk.IconSize.BUTTON)
+        self.play_all_btn.set_tooltip_text("Play All")
+        self.play_all_btn.connect("clicked", self.on_play_all_clicked)
+        self.play_all_btn.set_no_show_all(True) # Hidden by default
+        header_box.pack_start(self.play_all_btn, False, False, 0)
+        
+        right_box.pack_start(header_box, False, False, 0)
+
+        self.song_listbox = Gtk.ListBox()
+        self.song_listbox.connect("row-activated", self.on_row_activated)
+        self.song_listbox.connect("button-press-event", self.on_listbox_button_press)
+        right_box.pack_start(self.song_listbox, True, True, 0)
+        
+        self.pack_start(right_box, True, True, 0)
+
+        self.refresh_playlists()
+        self.show_all()
+
+    def refresh_playlists(self):
+        for child in self.pl_listbox.get_children():
+            self.pl_listbox.remove(child)
+            
+        playlists = self.playlist_manager.get_playlists()
+        for name in playlists:
+            row = Gtk.ListBoxRow()
+            label = Gtk.Label(label=name)
+            label.set_xalign(0)
+            row.add(label)
+            self.pl_listbox.add(row)
+        self.show_all()
+
+    def on_new_playlist(self, widget):
+        dialog = Gtk.MessageDialog(
+            transient_for=self.get_toplevel(),
+            flags=0,
+            message_type=Gtk.MessageType.QUESTION,
+            buttons=Gtk.ButtonsType.OK_CANCEL,
+            text="Enter playlist name:"
+        )
+        entry = Gtk.Entry()
+        dialog.get_content_area().add(entry)
+        dialog.show_all()
+        
+        response = dialog.run()
+        if response == Gtk.ResponseType.OK:
+            name = entry.get_text()
+            if name:
+                self.playlist_manager.create_playlist(name)
+                self.refresh_playlists()
+        dialog.destroy()
+
+    def on_playlist_selected(self, listbox, row):
+        if not row: return
+        self.current_playlist_name = row.get_child().get_text()
+        self.title_label.set_markup(f"<span size='large' weight='bold'>{self.current_playlist_name}</span>")
+        self.play_all_btn.show()
+        
+        # Clear songs
+        for child in self.song_listbox.get_children():
+            self.song_listbox.remove(child)
+            
+        songs = self.playlist_manager.get_songs(self.current_playlist_name)
+        for i, song in enumerate(songs):
+            row = PlaylistSongRow(song, i)
+            self.song_listbox.add(row)
+        self.show_all()
+
+    def on_row_activated(self, listbox, row):
+        # Play the whole playlist starting from this index
+        songs = self.playlist_manager.get_songs(self.current_playlist_name)
+        self.play_playlist_callback(songs, row.index)
+
+    def on_listbox_button_press(self, listbox, event):
+        if event.button == 3: # Right click
+            row = listbox.get_row_at_y(event.y)
+            if row:
+                self.show_song_context_menu(event, row.song)
+            return True
+        return False
+
+    def show_song_context_menu(self, event, song):
+        menu = Gtk.Menu()
+        
+        play_item = Gtk.MenuItem(label="Play Now")
+        play_item.connect("activate", lambda w: self.play_callback(song))
+        menu.append(play_item)
+        
+        add_queue_item = Gtk.MenuItem(label="Add to Queue")
+        add_queue_item.connect("activate", lambda w: self.add_to_queue_callback(song))
+        menu.append(add_queue_item)
+        
+        remove_item = Gtk.MenuItem(label="Remove from Playlist")
+        if hasattr(self, 'current_playlist_name'):
+            remove_item.connect("activate", lambda w, pn=self.current_playlist_name, s=song: self.on_remove_song(pn, s))
+            menu.append(remove_item)
+        
+        menu.show_all()
+        menu.popup_at_pointer(event)
+
+    def on_play_all_clicked(self, widget):
+        if hasattr(self, 'current_playlist_name'):
+            songs = self.playlist_manager.get_songs(self.current_playlist_name)
+            self.play_playlist_callback(songs, 0)
+
+    def on_remove_song(self, playlist_name, song):
+        songs = self.playlist_manager.get_songs(playlist_name)
+        songs[:] = [s for s in songs if s['id'] != song['id']]
+        self.playlist_manager.save()
+        # Refresh the song list
+        self.on_playlist_selected(self.pl_listbox, self.pl_listbox.get_selected_row())
+
+class PlaylistSongRow(Gtk.ListBoxRow):
+    def __init__(self, song, index):
+        super().__init__()
+        self.song = song
+        self.index = index
+        label = Gtk.Label(label=song['title'])
+        label.set_xalign(0)
+        label.set_margin_top(10)
+        label.set_margin_bottom(10)
+        label.set_margin_start(10)
+        label.set_margin_end(10)
+        self.add(label)

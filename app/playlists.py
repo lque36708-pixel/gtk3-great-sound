@@ -1,0 +1,47 @@
+import json
+import os
+
+class PlaylistManager:
+    def __init__(self, storage_path="playlists.json"):
+        self.storage_path = storage_path
+        self.playlists = self.load()
+
+    def load(self):
+        if os.path.exists(self.storage_path):
+            try:
+                with open(self.storage_path, 'r') as f:
+                    return json.load(f)
+            except:
+                return {}
+        return {}
+
+    def save(self):
+        with open(self.storage_path, 'w') as f:
+            json.dump(self.playlists, f, indent=4)
+
+    def create_playlist(self, name):
+        if name not in self.playlists:
+            self.playlists[name] = []
+            self.save()
+            return True
+        return False
+
+    def add_to_playlist(self, playlist_name, song_data):
+        if playlist_name in self.playlists:
+            # Check if already in playlist to avoid duplicates
+            if not any(s['id'] == song_data['id'] for s in self.playlists[playlist_name]):
+                self.playlists[playlist_name].append(song_data)
+                self.save()
+                return True
+        return False
+
+    def get_playlists(self):
+        return self.playlists
+
+    def get_songs(self, playlist_name):
+        return self.playlists.get(playlist_name, [])
+
+    def remove_playlist(self, name):
+        if name in self.playlists:
+            del self.playlists[name]
+            self.save()
