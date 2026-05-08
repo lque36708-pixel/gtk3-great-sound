@@ -25,6 +25,7 @@ class LibraryPage(Gtk.Box):
 
         self.pl_listbox = Gtk.ListBox()
         self.pl_listbox.connect("row-selected", self.on_playlist_selected)
+        self.pl_listbox.connect("button-press-event", self.on_playlist_listbox_button_press)
         left_box.pack_start(self.pl_listbox, True, True, 0)
         
         self.pack_start(left_box, False, False, 0)
@@ -60,6 +61,35 @@ class LibraryPage(Gtk.Box):
 
         self.refresh_playlists()
         self.show_all()
+
+    def on_playlist_listbox_button_press(self, listbox, event):
+        if event.button == 3: # Right click
+            row = listbox.get_row_at_y(event.y)
+            if row:
+                self.show_playlist_context_menu(event, row)
+            return True
+        return False
+
+    def show_playlist_context_menu(self, event, row):
+        menu = Gtk.Menu()
+        
+        delete_item = Gtk.MenuItem(label="Delete Playlist")
+        delete_item.connect("activate", lambda w: self.on_delete_playlist(row))
+        menu.append(delete_item)
+        
+        menu.show_all()
+        menu.popup_at_pointer(event)
+
+    def on_delete_playlist(self, row):
+        name = row.get_child().get_text()
+        self.playlist_manager.remove_playlist(name)
+        self.refresh_playlists()
+        # Clear right side if current playlist was deleted
+        if hasattr(self, 'current_playlist_name') and self.current_playlist_name == name:
+            self.title_label.set_markup("<span size='large' weight='bold'>Select a playlist</span>")
+            self.play_all_btn.hide()
+            for child in self.song_listbox.get_children():
+                self.song_listbox.remove(child)
 
     def refresh_playlists(self):
         for child in self.pl_listbox.get_children():

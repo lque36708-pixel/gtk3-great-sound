@@ -51,10 +51,14 @@ class Player:
         self._play_current()
 
     def add_to_queue(self, song):
-        self.queue.append(song)
-        if self.current_index == -1:
-            self.current_index = 0
-            self._play_current()
+        # Check if song already in queue to avoid duplicates
+        if not any(s['id'] == song['id'] for s in self.queue):
+            self.queue.append(song)
+            if self.current_index == -1:
+                self.current_index = 0
+                self._play_current()
+            return True
+        return False
 
     def play_next(self):
         if self.loop_mode == self.LOOP_ONE:

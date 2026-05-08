@@ -15,7 +15,7 @@ class HomePage(Gtk.Box):
         welcome_label.set_markup("<span size='35000' weight='bold' foreground='#2196F3'>Great Sound</span>")
         self.pack_start(welcome_label, False, False, 0)
 
-        desc_label = Gtk.Label(label="Your ultimate YouTube music companion for Linux.")
+        desc_label = Gtk.Label(label="Music, your way.")
         desc_label.set_opacity(0.7)
         self.pack_start(desc_label, False, False, 10)
 

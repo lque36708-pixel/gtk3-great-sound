@@ -2,7 +2,8 @@ import json
 import os
 
 class PlaylistManager:
-    def __init__(self, storage_path="playlists.json"):
+    def __init__(self, storage_path=os.path.expanduser("~/.great/playlists.json")):
+        os.makedirs(os.path.dirname(storage_path), exist_ok=True)
         self.storage_path = storage_path
         self.playlists = self.load()
 

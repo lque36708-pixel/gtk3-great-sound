@@ -2,7 +2,8 @@ import json
 import os
 
 class StateManager:
-    def __init__(self, file_path="state.json"):
+    def __init__(self, file_path=os.path.expanduser("~/.great/state.json")):
+        os.makedirs(os.path.dirname(file_path), exist_ok=True)
         self.file_path = file_path
 
     def save_state(self, state):

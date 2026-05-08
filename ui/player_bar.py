@@ -4,60 +4,73 @@ from gi.repository import Gtk, GLib
 
 class PlayerBar(Gtk.Box):
     def __init__(self, player):
-        super().__init__(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
-        self.set_margin_top(10)
-        self.set_margin_bottom(10)
-        self.set_margin_start(10)
-        self.set_margin_end(10)
-        
+        super().__init__(orientation=Gtk.Orientation.HORIZONTAL, spacing=0)
         self.player = player
         self.is_seeking = False
+        
+        # Overlay để phủ Spinner lên toàn bộ
+        self.overlay = Gtk.Overlay()
+        self.add(self.overlay)
+
+        self.main_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+        self.main_box.set_margin_top(10)
+        self.main_box.set_margin_bottom(10)
+        self.main_box.set_margin_start(10)
+        self.main_box.set_margin_end(10)
+        self.overlay.add(self.main_box)
+
+        # Loading Spinner (Phủ toàn bộ)
+        self.loading_spinner = Gtk.Spinner()
+        self.loading_spinner.set_halign(Gtk.Align.CENTER)
+        self.loading_spinner.set_valign(Gtk.Align.CENTER)
+        self.overlay.add_overlay(self.loading_spinner)
 
         # Track Info Label
         self.track_label = Gtk.Label(label="No track playing")
         self.track_label.set_ellipsize(3) # End
         self.track_label.set_max_width_chars(30)
         self.track_label.set_xalign(0)
-        self.pack_start(self.track_label, False, False, 5)
+        self.main_box.pack_start(self.track_label, False, False, 5)
 
         # Navigation Buttons
         self.prev_btn = Gtk.Button.new_from_icon_name("media-skip-backward", Gtk.IconSize.BUTTON)
         self.prev_btn.connect("clicked", lambda w: self.player.play_prev())
-        self.pack_start(self.prev_btn, False, False, 0)
+        self.main_box.pack_start(self.prev_btn, False, False, 0)
 
         # Play/Pause Button
         self.play_btn = Gtk.Button.new_from_icon_name("media-playback-start", Gtk.IconSize.BUTTON)
         self.play_btn.connect("clicked", self.on_play_pause)
-        self.pack_start(self.play_btn, False, False, 0)
+        self.main_box.pack_start(self.play_btn, False, False, 0)
 
         self.next_btn = Gtk.Button.new_from_icon_name("media-skip-forward", Gtk.IconSize.BUTTON)
         self.next_btn.connect("clicked", lambda w: self.player.play_next())
-        self.pack_start(self.next_btn, False, False, 0)
+        self.main_box.pack_start(self.next_btn, False, False, 0)
 
         # Progress Scale
         self.adjustment = Gtk.Adjustment(0, 0, 100, 1, 10, 0)
         self.scale = Gtk.Scale(orientation=Gtk.Orientation.HORIZONTAL, adjustment=self.adjustment)
         self.scale.set_draw_value(False)
+        self.scale.set_hexpand(True) # Quan trọng: để nó mở rộng ra chiếm không gian
         self.scale.connect("button-press-event", self.on_scale_touch)
         self.scale.connect("button-release-event", self.on_scale_release)
         self.scale.connect("value-changed", self.on_scale_changed)
-        self.pack_start(self.scale, True, True, 0)
+        self.main_box.pack_start(self.scale, True, True, 0)
 
         # Time Label
         self.time_label = Gtk.Label(label="00:00 / 00:00")
-        self.pack_start(self.time_label, False, False, 0)
+        self.main_box.pack_start(self.time_label, False, False, 0)
 
         # Loop Toggle (3-state)
         self.loop_mode = 0 # 0: None, 1: One, 2: All
         self.loop_btn = Gtk.Button()
-        self.loop_btn.set_image(Gtk.Image.new_from_icon_name("media-playlist-repeat", Gtk.IconSize.BUTTON))
+        self.loop_btn.set_image(Gtk.Image.new_from_icon_name("media-playlist-repeat-symbolic", Gtk.IconSize.BUTTON))
         self.loop_btn.connect("clicked", self.on_loop_clicked)
-        self.pack_start(self.loop_btn, False, False, 0)
+        self.main_box.pack_start(self.loop_btn, False, False, 0)
 
         # Queue Button (Popover)
         self.queue_btn = Gtk.Button.new_from_icon_name("view-list-symbolic", Gtk.IconSize.BUTTON)
         self.queue_btn.connect("clicked", self.on_queue_clicked)
-        self.pack_start(self.queue_btn, False, False, 0)
+        self.main_box.pack_start(self.queue_btn, False, False, 0)
         
         self.queue_popover = Gtk.Popover()
         self.queue_popover.set_relative_to(self.queue_btn)
@@ -76,30 +89,36 @@ class PlayerBar(Gtk.Box):
         self.vol_scale = Gtk.Scale(orientation=Gtk.Orientation.HORIZONTAL, adjustment=self.vol_adj)
         self.vol_scale.set_size_request(100, -1)
         self.vol_scale.connect("value-changed", self.on_volume_changed)
-        self.pack_start(self.vol_scale, False, False, 0)
+        self.main_box.pack_start(self.vol_scale, False, False, 0)
 
         self.current_duration = 0
         self.show_all()
 
+    def show_loading(self, show):
+        if show:
+            self.loading_spinner.start()
+            self.loading_spinner.show()
+            self.main_box.set_sensitive(False)
+        else:
+            self.loading_spinner.stop()
+            self.loading_spinner.hide()
+            self.main_box.set_sensitive(True)
+
     def sync_ui(self, state=None):
         if not state: return
-        # Volume
         volume = state.get('volume', 100)
         self.vol_scale.set_value(volume)
-
-        # Loop mode
         self.loop_mode = state.get('loop_mode', 0)
         self._update_loop_button_ui()
 
     def on_loop_clicked(self, widget):
-        # Desired order: 0 (None) -> 2 (All) -> 1 (One)
         if self.loop_mode == 0:
             self.loop_mode = 2
         elif self.loop_mode == 2:
             self.loop_mode = 1
         else:
             self.loop_mode = 0
-
+            
         self.player.set_loop_mode(self.loop_mode)
         self._update_loop_button_ui()
 
@@ -118,14 +137,12 @@ class PlayerBar(Gtk.Box):
             self.loop_btn.set_opacity(1.0)
             self.loop_btn.set_tooltip_text("Loop: One")
 
-
     def on_queue_clicked(self, widget):
-        # Refresh queue list
         for child in self.queue_listbox.get_children():
             self.queue_listbox.remove(child)
-            
         for i, song in enumerate(self.player.queue):
             row = Gtk.ListBoxRow()
+            row.song = song
             label = Gtk.Label(label=song['title'])
             label.set_xalign(0)
             label.set_margin_top(5)
@@ -136,8 +153,9 @@ class PlayerBar(Gtk.Box):
                 label.set_markup(f"<span foreground='#2196F3'><b>▶ {song['title']}</b></span>")
             row.add(label)
             self.queue_listbox.add(row)
-            
-        # Adjust size based on main window - much more compact
+        
+        self.queue_listbox.connect("button-press-event", self.on_queue_button_press)
+        
         window = self.get_toplevel()
         if isinstance(window, Gtk.Window):
             win_w, win_h = window.get_size()
@@ -146,8 +164,38 @@ class PlayerBar(Gtk.Box):
             self.queue_scrolled.set_min_content_width(pop_w)
             self.queue_scrolled.set_min_content_height(pop_h)
             self.queue_listbox.set_size_request(pop_w, -1)
-            
         self.queue_popover.show_all()
+
+    def on_queue_button_press(self, listbox, event):
+        if event.button == 3: # Right click
+            row = listbox.get_row_at_y(event.y)
+            if row:
+                self.show_queue_context_menu(event, row)
+            return True
+        return False
+
+    def show_queue_context_menu(self, event, row):
+        menu = Gtk.Menu()
+        remove_item = Gtk.MenuItem(label="Remove from Queue")
+        remove_item.connect("activate", lambda w: self.on_remove_from_queue(row))
+        menu.append(remove_item)
+        menu.show_all()
+        menu.popup_at_pointer(event)
+
+    def on_remove_from_queue(self, row):
+        song = row.song
+        if song in self.player.queue:
+            index = self.player.queue.index(song)
+            self.player.queue.pop(index)
+            if index < self.player.current_index:
+                self.player.current_index -= 1
+            elif index == self.player.current_index:
+                if len(self.player.queue) > 0:
+                    self.player.current_index = min(index, len(self.player.queue) - 1)
+                    self.player._play_current()
+                else:
+                    self.player.stop()
+            self.on_queue_clicked(None)
 
     def on_queue_row_activated(self, listbox, row):
         index = row.get_index()
@@ -193,9 +241,6 @@ class PlayerBar(Gtk.Box):
         val = self.vol_scale.get_value()
         self.player.set_volume(val)
 
-    def on_loop_toggled(self, widget):
-        self.player.set_loop(widget.get_active())
-        
     def set_track_info(self, title):
         self.track_label.set_text(title)
 

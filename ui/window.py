@@ -79,6 +79,7 @@ class MainWindow(Gtk.Window):
             if self.player.queue and 0 <= self.player.current_index < len(self.player.queue):
                 song = self.player.queue[self.player.current_index]
                 self.player_bar.set_track_info(song['title'])
+                self.player_bar.show_loading(True)
                 self.is_restoring = True
                 self.on_track_changed(song)
 
@@ -86,20 +87,14 @@ class MainWindow(Gtk.Window):
         state = self.player.get_state()
         self.state_manager.save_state(state)
 
-    def _seek_to_pending(self):
-        if self.pending_position > 0:
-            self.player.seek(self.pending_position)
-            self.pending_position = 0
-            # Ensure UI stays in pause mode if we were restoring
-            if self.is_restoring:
-                self.player_bar.set_playing(False)
-                self.is_restoring = False
-        return False # Run once
+    # No longer needed, logic moved to on_stream_url_ready
 
     def on_nav_changed(self, page_name):
         self.stack.set_visible_child_name(page_name)
         if page_name == "library":
             self.library_page.refresh_playlists()
+        elif page_name == "search":
+            self.search_page.entry.grab_focus()
 
     def play_song(self, song):
         """Play a single song (clears current queue)"""
@@ -127,13 +122,22 @@ class MainWindow(Gtk.Window):
             print(f"Error getting stream URL: {error}")
             return
         if stream_url:
-            # If we are restoring, we start paused
             self.player.play_url(stream_url, paused=self.is_restoring)
-            if self.is_restoring:
-                self.player_bar.set_playing(False)
             
-            if self.pending_position > 0:
-                # Wait for mpv to load the track before seeking
-                GLib.timeout_add(1000, self._seek_to_pending)
-            else:
+            if self.is_restoring and self.pending_position > 0:
+                # Use property observer to wait for file load
+                self.player.mpv.observe_property('duration', self._on_duration_ready)
+            elif self.is_restoring:
+                self.player_bar.set_playing(False)
                 self.is_restoring = False
+
+    def _on_duration_ready(self, name, value):
+        if value is not None:
+            # Unobserve by property name ('duration') AND the handler function
+            self.player.mpv.unobserve_property('duration', self._on_duration_ready)
+            # Seek safely
+            self.player.seek(self.pending_position)
+            self.pending_position = 0
+            self.is_restoring = False
+            self.player_bar.set_playing(False)
+            self.player_bar.show_loading(False)
