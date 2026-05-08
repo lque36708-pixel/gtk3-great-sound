@@ -249,3 +249,10 @@ class PlayerBar(Gtk.Box):
             self.play_btn.get_image().set_from_icon_name("media-playback-pause", Gtk.IconSize.BUTTON)
         else:
             self.play_btn.get_image().set_from_icon_name("media-playback-start", Gtk.IconSize.BUTTON)
+
+    def reset_ui(self):
+        """Resets the progress bar and time labels to initial state"""
+        self.is_seeking = False
+        self.scale.set_value(0)
+        self.current_duration = 0
+        self.time_label.set_text("00:00 / --:--")

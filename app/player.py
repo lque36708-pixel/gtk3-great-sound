@@ -118,8 +118,7 @@ class Player:
 
     def play_url(self, url, paused=False):
         self.mpv.play(url)
-        if paused:
-            self.mpv.pause = True
+        self.mpv.pause = paused
 
     def pause(self):
         self.mpv.pause = not self.mpv.pause

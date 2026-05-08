@@ -114,15 +114,19 @@ class MainWindow(Gtk.Window):
         print(f"Now playing: {song['title']}")
         self.player_bar.set_playing(True)
         self.player_bar.set_track_info(song['title'])
+        # Reset progress immediately for better UX
+        self.player_bar.reset_ui()
+        self.player_bar.show_loading(True)
+        
         # Get actual stream URL
         self.searcher.get_stream_url(song['url'], self.on_stream_url_ready)
 
     def on_stream_url_ready(self, stream_url, error):
         if error:
             print(f"Error getting stream URL: {error}")
+            self.player_bar.show_loading(False)
             if self.is_restoring:
                 self.is_restoring = False
-                self.player_bar.show_loading(False)
             return
             
         if stream_url:
@@ -131,13 +135,17 @@ class MainWindow(Gtk.Window):
             if self.is_restoring and self.pending_position > 0:
                 # Use property observer to wait for file load
                 self.player.mpv.observe_property('duration', self._on_duration_ready)
-            elif self.is_restoring:
-                self.player_bar.set_playing(False)
-                self.is_restoring = False
+            else:
+                if self.is_restoring:
+                    self.player_bar.set_playing(False)
+                    self.is_restoring = False
+                
+                # Stop loading once URL is sent to player
                 self.player_bar.show_loading(False)
-        elif self.is_restoring:
-            self.is_restoring = False
+        else:
             self.player_bar.show_loading(False)
+            if self.is_restoring:
+                self.is_restoring = False
 
     def _on_duration_ready(self, name, value):
         # value might be None if file not yet loaded or error
