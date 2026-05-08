@@ -120,7 +120,11 @@ class MainWindow(Gtk.Window):
     def on_stream_url_ready(self, stream_url, error):
         if error:
             print(f"Error getting stream URL: {error}")
+            if self.is_restoring:
+                self.is_restoring = False
+                self.player_bar.show_loading(False)
             return
+            
         if stream_url:
             self.player.play_url(stream_url, paused=self.is_restoring)
             
@@ -130,13 +134,20 @@ class MainWindow(Gtk.Window):
             elif self.is_restoring:
                 self.player_bar.set_playing(False)
                 self.is_restoring = False
+                self.player_bar.show_loading(False)
+        elif self.is_restoring:
+            self.is_restoring = False
+            self.player_bar.show_loading(False)
 
     def _on_duration_ready(self, name, value):
+        # value might be None if file not yet loaded or error
         if value is not None:
             # Unobserve by property name ('duration') AND the handler function
             self.player.mpv.unobserve_property('duration', self._on_duration_ready)
             # Seek safely
-            self.player.seek(self.pending_position)
+            if self.pending_position > 0:
+                self.player.seek(self.pending_position)
+            
             self.pending_position = 0
             self.is_restoring = False
             self.player_bar.set_playing(False)
