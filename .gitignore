@@ -33,3 +33,4 @@ great-sound.deb
 # Project specific
 *.json
 .DS_Store
+make_deb.sh
