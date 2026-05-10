@@ -13,7 +13,6 @@ class StateManager:
             "audio_quality": "best",
             "auto_resume": True,
             "search_results_count": "10",
-            "pure_black": False,
             "volume_step": 5
         }
 

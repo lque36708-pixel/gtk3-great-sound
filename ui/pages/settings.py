@@ -37,10 +37,6 @@ class SettingsPage(Gtk.ScrolledWindow):
         self.add_setting_row("Search Results", "Number of songs to fetch per search", 
                              self.create_combo("search_results_count", [("5", "5 results"), ("10", "10 results"), ("20", "20 results"), ("50", "50 results")]))
 
-        self.add_section("Interface")
-        self.add_setting_row("Pure Black Theme", "Optimized for OLED displays (Requires restart)", 
-                             self.create_switch("pure_black"))
-
         self.add_section("System")
         reset_btn = Gtk.Button(label="Reset App Data")
         reset_btn.get_style_context().add_class("destructive-action")
