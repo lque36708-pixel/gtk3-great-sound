@@ -3,7 +3,7 @@ gi.require_version('Gtk', '3.0')
 from gi.repository import Gtk, Gdk
 
 class SearchPage(Gtk.Box):
-    def __init__(self, searcher, playlist_manager, play_callback, add_to_queue_callback):
+    def __init__(self, searcher, playlist_manager, play_callback, add_to_queue_callback, get_settings_callback=None):
         super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=10)
         self.set_margin_top(10)
         self.set_margin_bottom(10)
@@ -14,6 +14,7 @@ class SearchPage(Gtk.Box):
         self.playlist_manager = playlist_manager
         self.play_callback = play_callback
         self.add_to_queue_callback = add_to_queue_callback
+        self.get_settings_callback = get_settings_callback
         
         # Search Entry
         search_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)

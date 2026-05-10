@@ -56,7 +56,7 @@ class MainWindow(Gtk.Window):
         self.home_page = HomePage(self.on_nav_changed)
         self.stack.add_titled(self.home_page, "home", "Home")
 
-        self.search_page = SearchPage(self.searcher, self.playlist_manager, self.play_song, self.add_to_queue)
+        self.search_page = SearchPage(self.searcher, self.playlist_manager, self.play_song, self.add_to_queue, lambda: self.settings)
         self.stack.add_titled(self.search_page, "search", "Search")
 
         self.library_page = LibraryPage(self.playlist_manager, self.play_song, self.play_playlist, self.add_to_queue)
