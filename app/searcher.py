@@ -12,20 +12,20 @@ class Searcher:
             'skip_download': True,
         }
 
-    def search(self, query, callback):
+    def search(self, query, callback, count=10):
         """
         Search for music on YouTube.
         Runs in a separate thread to avoid freezing the UI.
         """
-        thread = threading.Thread(target=self._search_thread, args=(query, callback))
+        thread = threading.Thread(target=self._search_thread, args=(query, callback, count))
         thread.daemon = True
         thread.start()
 
-    def _search_thread(self, query, callback):
+    def _search_thread(self, query, callback, count):
         try:
             with yt_dlp.YoutubeDL(self.ydl_opts) as ydl:
-                # Use 'ytsearch5:' to get 5 results
-                result = ydl.extract_info(f"ytsearch10:{query}", download=False)
+                # Use custom count for results
+                result = ydl.extract_info(f"ytsearch{count}:{query}", download=False)
                 
                 songs = []
                 if 'entries' in result:

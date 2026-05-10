@@ -53,7 +53,13 @@ class SearchPage(Gtk.Box):
             self.listbox.remove(child)
             
         self.spinner.start()
-        self.searcher.search(query, self.on_search_results)
+        
+        count = 10
+        if self.get_settings_callback:
+            settings = self.get_settings_callback()
+            count = int(settings.get("search_results_count", 10))
+
+        self.searcher.search(query, self.on_search_results, count=count)
 
     def on_search_results(self, songs, error):
         self.spinner.stop()

@@ -95,7 +95,11 @@ class PlayerBar(Gtk.Box):
         self.main_box.pack_start(self.vol_scale, False, False, 0)
 
         self.current_duration = 0
+        self.set_active(False) # Start inactive
         self.show_all()
+
+    def set_active(self, active):
+        self.main_box.set_sensitive(active)
 
     def show_loading(self, show):
         if show:

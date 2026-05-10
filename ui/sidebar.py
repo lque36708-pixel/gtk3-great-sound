@@ -20,6 +20,12 @@ class Sidebar(Gtk.Box):
         self.add_nav_item("Search", "search", "system-search-symbolic")
         self.add_nav_item("Library", "library", "audio-x-generic-symbolic")
 
+        # Spacer to push settings to the bottom
+        spacer = Gtk.Box()
+        self.pack_start(spacer, True, True, 0)
+
+        self.add_nav_item("Settings", "settings", "emblem-system-symbolic")
+
         self.show_all()
 
     def setup_style(self):

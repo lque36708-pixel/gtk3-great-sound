@@ -1,6 +1,7 @@
 import gi
 gi.require_version('Gtk', '3.0')
-from gi.repository import Gtk, Gio
+gi.require_version('Notify', '0.7')
+from gi.repository import Gtk, Gio, Notify
 
 import sys
 import os
@@ -20,6 +21,10 @@ class GreatSoundApp(Gtk.Application):
                          flags=Gio.ApplicationFlags.FLAGS_NONE)
 
     def do_activate(self):
+        # Initialize libnotify
+        if not Notify.is_initted():
+            Notify.init("Great Sound")
+
         # Initialize Core Logic
         self.player = Player()
         self.searcher = Searcher()
@@ -55,15 +60,15 @@ class GreatSoundApp(Gtk.Application):
         self.set_accels_for_action("app.prev", ["p"])
 
     def on_play_pause_action(self, action, parameter):
-        if not self.is_entry_focused():
+        if not self.is_entry_focused() and not self.win.is_loading:
             self.win.player_bar.on_play_pause(None)
 
     def on_next_action(self, action, parameter):
-        if not self.is_entry_focused():
+        if not self.is_entry_focused() and not self.win.is_loading:
             self.player.play_next()
 
     def on_prev_action(self, action, parameter):
-        if not self.is_entry_focused():
+        if not self.is_entry_focused() and not self.win.is_loading:
             self.player.play_prev()
 
     def is_entry_focused(self):
