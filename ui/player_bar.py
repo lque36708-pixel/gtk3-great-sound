@@ -34,15 +34,18 @@ class PlayerBar(Gtk.Box):
 
         # Navigation Buttons
         self.prev_btn = Gtk.Button.new_from_icon_name("media-skip-backward", Gtk.IconSize.BUTTON)
+        self.prev_btn.set_tooltip_text("Previous (p)")
         self.prev_btn.connect("clicked", lambda w: self.player.play_prev())
         self.main_box.pack_start(self.prev_btn, False, False, 0)
 
         # Play/Pause Button
         self.play_btn = Gtk.Button.new_from_icon_name("media-playback-start", Gtk.IconSize.BUTTON)
+        self.play_btn.set_tooltip_text("Play/Pause (space)")
         self.play_btn.connect("clicked", self.on_play_pause)
         self.main_box.pack_start(self.play_btn, False, False, 0)
 
         self.next_btn = Gtk.Button.new_from_icon_name("media-skip-forward", Gtk.IconSize.BUTTON)
+        self.next_btn.set_tooltip_text("Next (n)")
         self.next_btn.connect("clicked", lambda w: self.player.play_next())
         self.main_box.pack_start(self.next_btn, False, False, 0)
 

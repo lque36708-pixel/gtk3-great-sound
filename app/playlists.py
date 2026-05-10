@@ -46,3 +46,10 @@ class PlaylistManager:
         if name in self.playlists:
             del self.playlists[name]
             self.save()
+
+    def rename_playlist(self, old_name, new_name):
+        if old_name in self.playlists and new_name and new_name not in self.playlists:
+            self.playlists[new_name] = self.playlists.pop(old_name)
+            self.save()
+            return True
+        return False

@@ -32,6 +32,46 @@ class GreatSoundApp(Gtk.Application):
         self.win.connect("destroy", self.on_destroy)
         self.win.show_all()
 
+        # Setup Shortcuts
+        self.setup_shortcuts()
+
+    def setup_shortcuts(self):
+        # Play/Pause Action
+        play_pause_action = Gio.SimpleAction.new("play_pause", None)
+        play_pause_action.connect("activate", self.on_play_pause_action)
+        self.add_action(play_pause_action)
+        self.set_accels_for_action("app.play_pause", ["space"])
+
+        # Next Action
+        next_action = Gio.SimpleAction.new("next", None)
+        next_action.connect("activate", self.on_next_action)
+        self.add_action(next_action)
+        self.set_accels_for_action("app.next", ["n"])
+
+        # Previous Action
+        prev_action = Gio.SimpleAction.new("prev", None)
+        prev_action.connect("activate", self.on_prev_action)
+        self.add_action(prev_action)
+        self.set_accels_for_action("app.prev", ["p"])
+
+    def on_play_pause_action(self, action, parameter):
+        if not self.is_entry_focused():
+            self.win.player_bar.on_play_pause(None)
+
+    def on_next_action(self, action, parameter):
+        if not self.is_entry_focused():
+            self.player.play_next()
+
+    def on_prev_action(self, action, parameter):
+        if not self.is_entry_focused():
+            self.player.play_prev()
+
+    def is_entry_focused(self):
+        if hasattr(self, 'win'):
+            focused = self.win.get_focus()
+            return isinstance(focused, Gtk.Entry)
+        return False
+
     def on_destroy(self, widget):
         print("Shutting down Great Sound...")
         if hasattr(self, 'win'):

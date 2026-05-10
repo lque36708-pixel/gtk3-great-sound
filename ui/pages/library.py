@@ -1,6 +1,7 @@
 import gi
 gi.require_version('Gtk', '3.0')
 from gi.repository import Gtk, Gdk
+import random
 
 class LibraryPage(Gtk.Box):
     def __init__(self, playlist_manager, play_callback, play_playlist_callback, add_to_queue_callback):
@@ -49,6 +50,12 @@ class LibraryPage(Gtk.Box):
         self.play_all_btn.connect("clicked", self.on_play_all_clicked)
         self.play_all_btn.set_no_show_all(True) # Hidden by default
         header_box.pack_start(self.play_all_btn, False, False, 0)
+
+        self.shuffle_btn = Gtk.Button.new_from_icon_name("media-playlist-shuffle-symbolic", Gtk.IconSize.BUTTON)
+        self.shuffle_btn.set_tooltip_text("Shuffle Play")
+        self.shuffle_btn.connect("clicked", self.on_shuffle_clicked)
+        self.shuffle_btn.set_no_show_all(True)
+        header_box.pack_start(self.shuffle_btn, False, False, 0)
         
         right_box.pack_start(header_box, False, False, 0)
 
@@ -73,6 +80,10 @@ class LibraryPage(Gtk.Box):
     def show_playlist_context_menu(self, event, row):
         menu = Gtk.Menu()
         
+        rename_item = Gtk.MenuItem(label="Rename Playlist")
+        rename_item.connect("activate", lambda w: self.on_rename_playlist(row))
+        menu.append(rename_item)
+
         delete_item = Gtk.MenuItem(label="Delete Playlist")
         delete_item.connect("activate", lambda w: self.on_delete_playlist(row))
         menu.append(delete_item)
@@ -80,16 +91,57 @@ class LibraryPage(Gtk.Box):
         menu.show_all()
         menu.popup_at_pointer(event)
 
+    def on_rename_playlist(self, row):
+        old_name = row.get_child().get_text()
+        dialog = Gtk.MessageDialog(
+            transient_for=self.get_toplevel(),
+            flags=0,
+            message_type=Gtk.MessageType.QUESTION,
+            buttons=Gtk.ButtonsType.OK_CANCEL,
+            text=f"Rename '{old_name}' to:"
+        )
+        entry = Gtk.Entry()
+        entry.set_text(old_name)
+        dialog.get_content_area().add(entry)
+        dialog.show_all()
+        
+        response = dialog.run()
+        if response == Gtk.ResponseType.OK:
+            new_name = entry.get_text()
+            if new_name and new_name != old_name:
+                if self.playlist_manager.rename_playlist(old_name, new_name):
+                    self.refresh_playlists()
+                    if hasattr(self, 'current_playlist_name') and self.current_playlist_name == old_name:
+                        self.current_playlist_name = new_name
+                        self.title_label.set_markup(f"<span size='large' weight='bold'>{new_name}</span>")
+        dialog.destroy()
+
     def on_delete_playlist(self, row):
         name = row.get_child().get_text()
-        self.playlist_manager.remove_playlist(name)
-        self.refresh_playlists()
-        # Clear right side if current playlist was deleted
-        if hasattr(self, 'current_playlist_name') and self.current_playlist_name == name:
-            self.title_label.set_markup("<span size='large' weight='bold'>Select a playlist</span>")
-            self.play_all_btn.hide()
-            for child in self.song_listbox.get_children():
-                self.song_listbox.remove(child)
+        
+        # Confirmation Dialog
+        dialog = Gtk.MessageDialog(
+            transient_for=self.get_toplevel(),
+            flags=0,
+            message_type=Gtk.MessageType.WARNING,
+            buttons=Gtk.ButtonsType.OK_CANCEL,
+            text="Delete Playlist"
+        )
+        dialog.format_secondary_text(f"Are you sure you want to delete '{name}'? This action cannot be undone.")
+        
+        response = dialog.run()
+        if response == Gtk.ResponseType.OK:
+            self.playlist_manager.remove_playlist(name)
+            self.refresh_playlists()
+            # Clear right side if current playlist was deleted
+            if hasattr(self, 'current_playlist_name') and self.current_playlist_name == name:
+                self.title_label.set_markup("<span size='large' weight='bold'>Select a playlist</span>")
+                self.play_all_btn.hide()
+                self.shuffle_btn.hide()
+                for child in self.song_listbox.get_children():
+                    self.song_listbox.remove(child)
+        
+        dialog.destroy()
 
     def refresh_playlists(self):
         for child in self.pl_listbox.get_children():
@@ -129,6 +181,7 @@ class LibraryPage(Gtk.Box):
         self.current_playlist_name = row.get_child().get_text()
         self.title_label.set_markup(f"<span size='large' weight='bold'>{self.current_playlist_name}</span>")
         self.play_all_btn.show()
+        self.shuffle_btn.show()
         
         # Clear songs
         for child in self.song_listbox.get_children():
@@ -176,6 +229,13 @@ class LibraryPage(Gtk.Box):
         if hasattr(self, 'current_playlist_name'):
             songs = self.playlist_manager.get_songs(self.current_playlist_name)
             self.play_playlist_callback(songs, 0)
+
+    def on_shuffle_clicked(self, widget):
+        if hasattr(self, 'current_playlist_name'):
+            songs = self.playlist_manager.get_songs(self.current_playlist_name).copy()
+            if songs:
+                random.shuffle(songs)
+                self.play_playlist_callback(songs, 0)
 
     def on_remove_song(self, playlist_name, song):
         songs = self.playlist_manager.get_songs(playlist_name)
