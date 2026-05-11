@@ -6,6 +6,7 @@ from gi.repository import Gtk, Gdk, GLib, Notify
 
 from ui.sidebar import Sidebar
 from ui.player_bar import PlayerBar
+from ui.queue_panel import QueuePanel
 from ui.pages.home import HomePage
 from ui.pages.search import SearchPage
 from ui.pages.library import LibraryPage
@@ -33,9 +34,13 @@ class MainWindow(Gtk.Window):
         self.is_restoring = False
         self.is_loading = False
 
+        # Root Overlay
+        self.overlay = Gtk.Overlay()
+        self.add(self.overlay)
+
         # Main Layout: Vertical Box
         main_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
-        self.add(main_box)
+        self.overlay.add(main_box)
 
         # Top Section: Sidebar + Content
         top_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=0)
@@ -68,8 +73,25 @@ class MainWindow(Gtk.Window):
 
         # Bottom Section: Player Bar
         main_box.pack_start(Gtk.Separator(orientation=Gtk.Orientation.HORIZONTAL), False, False, 0)
-        self.player_bar = PlayerBar(self.player)
+        self.player_bar = PlayerBar(self.player, self.toggle_queue)
         main_box.pack_start(self.player_bar, False, False, 0)
+
+        # Queue Panel (Overlaid)
+        self.queue_panel = QueuePanel(self.player, self.toggle_queue)
+        
+        # Revealer for Queue Panel
+        self.queue_revealer = Gtk.Revealer()
+        self.queue_revealer.set_transition_type(Gtk.RevealerTransitionType.SLIDE_UP)
+        self.queue_revealer.set_transition_duration(300)
+        self.queue_revealer.add(self.queue_panel)
+        
+        # Align Queue Panel to bottom right
+        self.queue_revealer.set_halign(Gtk.Align.END)
+        self.queue_revealer.set_valign(Gtk.Align.END)
+        self.queue_revealer.set_margin_bottom(80) # Above player bar
+        self.queue_revealer.set_margin_end(20)
+        
+        self.overlay.add_overlay(self.queue_revealer)
 
         # Connect player callbacks to UI
         self.player.set_callbacks(
@@ -82,6 +104,14 @@ class MainWindow(Gtk.Window):
         self.restore_state()
 
         self.show_all()
+
+    def toggle_queue(self):
+        is_visible = self.queue_revealer.get_child_revealed()
+        if not is_visible:
+            self.queue_panel.refresh()
+            self.queue_revealer.set_reveal_child(True)
+        else:
+            self.queue_revealer.set_reveal_child(False)
 
     def apply_settings(self):
         # Apply Audio Quality to searcher
@@ -108,6 +138,13 @@ class MainWindow(Gtk.Window):
             }
             scale contents trough slider {
                 border-radius: 10px;
+            }
+            .queue-panel {
+                background-color: @theme_bg_color;
+                border: 1px solid rgba(0,0,0,0.2);
+                border-radius: 12px;
+                box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+                margin: 10px;
             }
         """
         
@@ -172,12 +209,16 @@ class MainWindow(Gtk.Window):
     def add_to_queue(self, song):
         """Add a song to the end of the queue"""
         self.player.add_to_queue(song)
+        if self.queue_revealer.get_child_revealed():
+            self.queue_panel.refresh()
 
     def play_playlist(self, songs, start_index=0):
         """Play an entire playlist starting from a specific index"""
         if self.is_loading: return
         if songs:
             self.player.set_queue(songs, start_index)
+            if self.queue_revealer.get_child_revealed():
+                self.queue_panel.refresh()
 
     def on_track_changed(self, song):
         """Called by Player when it's time to play a new song in the queue"""
@@ -204,6 +245,10 @@ class MainWindow(Gtk.Window):
         # Reset progress immediately for better UX
         self.player_bar.reset_ui()
         self.player_bar.show_loading(True)
+
+        # Refresh queue if open
+        if self.queue_revealer.get_child_revealed():
+            self.queue_panel.refresh()
         
         # Get actual stream URL
         self.searcher.get_stream_url(song['url'], self.on_stream_url_ready)

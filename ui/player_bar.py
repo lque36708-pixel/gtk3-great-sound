@@ -3,9 +3,10 @@ gi.require_version('Gtk', '3.0')
 from gi.repository import Gtk, GLib
 
 class PlayerBar(Gtk.Box):
-    def __init__(self, player):
+    def __init__(self, player, toggle_queue_callback):
         super().__init__(orientation=Gtk.Orientation.HORIZONTAL, spacing=0)
         self.player = player
+        self.toggle_queue_callback = toggle_queue_callback
         self.is_seeking = False
         
         # Overlay để phủ Spinner lên toàn bộ
@@ -70,38 +71,10 @@ class PlayerBar(Gtk.Box):
         self.loop_btn.connect("clicked", self.on_loop_clicked)
         self.main_box.pack_start(self.loop_btn, False, False, 0)
 
-        # Queue Button (Popover)
+        # Queue Button
         self.queue_btn = Gtk.Button.new_from_icon_name("view-list-symbolic", Gtk.IconSize.BUTTON)
-        self.queue_btn.connect("clicked", self.on_queue_clicked)
+        self.queue_btn.connect("clicked", lambda w: self.toggle_queue_callback())
         self.main_box.pack_start(self.queue_btn, False, False, 0)
-        
-        self.queue_popover = Gtk.Popover()
-        self.queue_popover.set_relative_to(self.queue_btn)
-        self.queue_popover.set_position(Gtk.PositionType.TOP)
-        self.queue_popover.set_transitions_enabled(True)
-        
-        # Container cho Popover để tách biệt Header và ListBox cuộn
-        queue_vbox = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
-        self.queue_popover.add(queue_vbox)
-
-        # Tiêu đề cố định
-        header_label = Gtk.Label()
-        header_label.set_markup("<span size='large' weight='bold'>Playing Queue</span>")
-        header_label.set_xalign(0)
-        header_label.set_margin_top(10)
-        header_label.set_margin_bottom(10)
-        header_label.set_margin_start(15)
-        header_label.set_margin_end(15)
-        queue_vbox.pack_start(header_label, False, False, 0)
-        
-        self.queue_listbox = Gtk.ListBox()
-        self.queue_listbox.connect("row-activated", self.on_queue_row_activated)
-        self.queue_listbox.connect("button-press-event", self.on_queue_button_press)
-        
-        self.queue_scrolled = Gtk.ScrolledWindow()
-        self.queue_scrolled.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
-        self.queue_scrolled.add(self.queue_listbox)
-        queue_vbox.pack_start(self.queue_scrolled, True, True, 0)
 
         # Volume Scale
         self.vol_adj = Gtk.Adjustment(100, 0, 100, 1, 10, 0)
@@ -159,69 +132,6 @@ class PlayerBar(Gtk.Box):
             image.set_from_icon_name("media-playlist-repeat-song-symbolic", Gtk.IconSize.BUTTON)
             self.loop_btn.set_opacity(1.0)
             self.loop_btn.set_tooltip_text("Loop: One")
-
-    def on_queue_clicked(self, widget):
-        # Clear existing rows
-        for child in self.queue_listbox.get_children():
-            self.queue_listbox.remove(child)
-            
-        # Add Songs
-        for i, song in enumerate(self.player.queue):
-            is_active = (i == self.player.current_index)
-            row = QueueRow(song, i, is_active)
-            self.queue_listbox.add(row)
-        
-        window = self.get_toplevel()
-        if isinstance(window, Gtk.Window):
-            win_w, win_h = window.get_size()
-            pop_w = min(550, win_w * 0.9)
-            pop_h = min(500, win_h * 0.7)
-
-            # Ép chiều rộng cho cả ScrolledWindow và ListBox
-            self.queue_scrolled.set_min_content_width(pop_w)
-            self.queue_scrolled.set_min_content_height(pop_h)
-            self.queue_listbox.set_size_request(pop_w, -1)
-
-        self.queue_popover.hide() # Force reset for entrance animation
-        self.queue_popover.show_all()
-        self.queue_popover.popup()
-
-
-    def on_queue_button_press(self, listbox, event):
-        if event.button == 3: # Right click
-            row = listbox.get_row_at_y(event.y)
-            if row and hasattr(row, 'song'):
-                self.show_queue_context_menu(event, row)
-            return True
-        return False
-
-    def show_queue_context_menu(self, event, row):
-        menu = Gtk.Menu()
-        remove_item = Gtk.MenuItem(label="Remove from Queue")
-        remove_item.connect("activate", lambda w: self.on_remove_from_queue(row))
-        menu.append(remove_item)
-        menu.show_all()
-        menu.popup_at_pointer(event)
-
-    def on_remove_from_queue(self, row):
-        song = row.song
-        if song in self.player.queue:
-            index = self.player.queue.index(song)
-            self.player.queue.pop(index)
-            if index < self.player.current_index:
-                self.player.current_index -= 1
-            elif index == self.player.current_index:
-                if len(self.player.queue) > 0:
-                    self.player.current_index = min(index, len(self.player.queue) - 1)
-                    self.player._play_current()
-                else:
-                    self.player.stop()
-            self.on_queue_clicked(None)
-
-    def on_queue_row_activated(self, listbox, row):
-        if hasattr(row, 'index'):
-            self.player.play_at_index(row.index)
-            self.queue_popover.popdown()
 
     def update_progress(self, current_time):
         if not self.is_seeking:
