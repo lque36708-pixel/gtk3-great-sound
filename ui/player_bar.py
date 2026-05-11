@@ -78,6 +78,7 @@ class PlayerBar(Gtk.Box):
         self.queue_popover = Gtk.Popover()
         self.queue_popover.set_relative_to(self.queue_btn)
         self.queue_popover.set_position(Gtk.PositionType.TOP)
+        self.queue_popover.set_transitions_enabled(True)
         
         # Container cho Popover để tách biệt Header và ListBox cuộn
         queue_vbox = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
@@ -181,7 +182,7 @@ class PlayerBar(Gtk.Box):
             self.queue_scrolled.set_min_content_height(pop_h)
             self.queue_listbox.set_size_request(pop_w, -1)
 
-        self.queue_popover.set_transitions_enabled(True)
+        self.queue_popover.hide() # Force reset for entrance animation
         self.queue_popover.show_all()
         self.queue_popover.popup()
 

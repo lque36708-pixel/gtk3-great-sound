@@ -32,46 +32,71 @@ class LibraryPage(Gtk.Box):
         self.pack_start(left_box, False, False, 0)
         self.pack_start(Gtk.Separator(orientation=Gtk.Orientation.VERTICAL), False, False, 0)
 
-        # Right side: Songs in selected playlist
-        right_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
-        right_box.set_margin_top(10)
-        right_box.set_margin_bottom(10)
-        right_box.set_margin_start(10)
-        right_box.set_margin_end(10)
-        
-        # Header for playlist (Title + Play All)
-        header_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
-        self.title_label = Gtk.Label()
-        self.title_label.set_markup("<span size='large' weight='bold'>Select a playlist</span>")
-        self.title_label.set_ellipsize(3) # End
-        self.title_label.set_xalign(0)
-        header_box.pack_start(self.title_label, True, True, 0)
+        # Right side: Songs in selected playlist (Wrapped in a Stack for transitions)
+        self.right_stack = Gtk.Stack()
+        self.right_stack.set_transition_type(Gtk.StackTransitionType.CROSSFADE)
+        self.right_stack.set_transition_duration(300)
+        self.pack_start(self.right_stack, True, True, 0)
 
-        self.play_all_btn = Gtk.Button.new_from_icon_name("media-playback-start", Gtk.IconSize.BUTTON)
-        self.play_all_btn.set_tooltip_text("Play All")
-        self.play_all_btn.connect("clicked", self.on_play_all_clicked)
-        self.play_all_btn.set_no_show_all(True) # Hidden by default
-        header_box.pack_start(self.play_all_btn, False, False, 0)
+        # State 1: Empty Placeholder
+        self.empty_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        self.empty_box.set_valign(Gtk.Align.CENTER)
+        empty_label = Gtk.Label()
+        empty_label.set_markup("<span size='large' color='grey'>Select a playlist to start listening</span>")
+        self.empty_box.pack_start(empty_label, True, True, 0)
+        self.right_stack.add_named(self.empty_box, "empty")
 
-        self.shuffle_btn = Gtk.Button.new_from_icon_name("media-playlist-shuffle-symbolic", Gtk.IconSize.BUTTON)
-        self.shuffle_btn.set_tooltip_text("Shuffle Play")
-        self.shuffle_btn.connect("clicked", self.on_shuffle_clicked)
-        self.shuffle_btn.set_no_show_all(True)
-        header_box.pack_start(self.shuffle_btn, False, False, 0)
-        
-        right_box.pack_start(header_box, False, False, 0)
+        # State 2 & 3: Double-buffered Playlist Views for transitions
+        self.playlist_views = []
+        for i in range(2):
+            view = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+            view.set_margin_top(10)
+            view.set_margin_bottom(10)
+            view.set_margin_start(10)
+            view.set_margin_end(10)
+            
+            # Header
+            header = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+            title = Gtk.Label()
+            title.set_ellipsize(3)
+            title.set_xalign(0)
+            header.pack_start(title, True, True, 0)
+            
+            p_all = Gtk.Button.new_from_icon_name("media-playback-start", Gtk.IconSize.BUTTON)
+            p_all.set_tooltip_text("Play All")
+            p_all.connect("clicked", self.on_play_all_clicked)
+            header.pack_start(p_all, False, False, 0)
+            
+            shuf = Gtk.Button.new_from_icon_name("media-playlist-shuffle-symbolic", Gtk.IconSize.BUTTON)
+            shuf.set_tooltip_text("Shuffle Play")
+            shuf.connect("clicked", self.on_shuffle_clicked)
+            header.pack_start(shuf, False, False, 0)
+            
+            view.pack_start(header, False, False, 0)
+            
+            # ListBox inside Scroll
+            lbox = Gtk.ListBox()
+            lbox.connect("row-activated", self.on_row_activated)
+            lbox.connect("button-press-event", self.on_listbox_button_press)
+            
+            scroll = Gtk.ScrolledWindow()
+            scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+            scroll.add(lbox)
+            view.pack_start(scroll, True, True, 0)
+            
+            # Store references to widgets we need to update
+            view_data = {
+                'box': view,
+                'title': title,
+                'play_all': p_all,
+                'shuffle': shuf,
+                'listbox': lbox
+            }
+            self.playlist_views.append(view_data)
+            self.right_stack.add_named(view, f"playlist_{i}")
 
-        self.song_listbox = Gtk.ListBox()
-        self.song_listbox.connect("row-activated", self.on_row_activated)
-        self.song_listbox.connect("button-press-event", self.on_listbox_button_press)
-        
-        # Add Scroll for songs
-        song_scroll = Gtk.ScrolledWindow()
-        song_scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
-        song_scroll.add(self.song_listbox)
-        right_box.pack_start(song_scroll, True, True, 0)
-        
-        self.pack_start(right_box, True, True, 0)
+        self.current_view_index = 0
+        self.right_stack.set_visible_child_name("empty")
 
         self.current_playlist_name = None
         self.refresh_playlists()
@@ -103,8 +128,17 @@ class LibraryPage(Gtk.Box):
             for row in self.pl_listbox.get_children():
                 if row.get_child().get_text() == target_name:
                     self.pl_listbox.select_row(row)
-                    # Manually trigger song list refresh to ensure it's up to date
-                    self.on_playlist_selected(self.pl_listbox, row)
+                    
+                    # Update active view data silently (no transition)
+                    view_data = self.playlist_views[self.current_view_index]
+                    for child in view_data['listbox'].get_children():
+                        view_data['listbox'].remove(child)
+                    
+                    songs = self.playlist_manager.get_songs(target_name)
+                    for i, song in enumerate(songs):
+                        r = PlaylistSongRow(song, i)
+                        view_data['listbox'].add(r)
+                    view_data['box'].show_all()
                     break
 
     def on_playlist_listbox_button_press(self, listbox, event):
@@ -172,12 +206,13 @@ class LibraryPage(Gtk.Box):
             self.playlist_manager.remove_playlist(name)
             self.refresh_playlists()
             # Clear right side if current playlist was deleted
-            if hasattr(self, 'current_playlist_name') and self.current_playlist_name == name:
-                self.title_label.set_markup("<span size='large' weight='bold'>Select a playlist</span>")
-                self.play_all_btn.hide()
-                self.shuffle_btn.hide()
-                for child in self.song_listbox.get_children():
-                    self.song_listbox.remove(child)
+            if self.current_playlist_name == name:
+                self.current_playlist_name = None
+                self.right_stack.set_visible_child_name("empty")
+                # Clear all buffered listboxes
+                for view_data in self.playlist_views:
+                    for child in view_data['listbox'].get_children():
+                        view_data['listbox'].remove(child)
         
         dialog.destroy()
 
@@ -216,30 +251,42 @@ class LibraryPage(Gtk.Box):
 
     def on_playlist_selected(self, listbox, row):
         if not row: return
-        self.current_playlist_name = row.get_child().get_text()
-        self.title_label.set_markup(f"<span size='large' weight='bold'>{self.current_playlist_name}</span>")
-        self.play_all_btn.show()
-        self.shuffle_btn.show()
+        new_playlist_name = row.get_child().get_text()
         
-        # Clear songs
-        for child in self.song_listbox.get_children():
-            self.song_listbox.remove(child)
+        # Toggle view index to trigger transition
+        next_view_index = 1 - self.current_view_index
+        view_data = self.playlist_views[next_view_index]
+        
+        self.current_playlist_name = new_playlist_name
+        view_data['title'].set_markup(f"<span size='large' weight='bold'>{self.current_playlist_name}</span>")
+        view_data['play_all'].show()
+        view_data['shuffle'].show()
+        
+        # Clear and fill next listbox
+        for child in view_data['listbox'].get_children():
+            view_data['listbox'].remove(child)
             
         songs = self.playlist_manager.get_songs(self.current_playlist_name)
         for i, song in enumerate(songs):
             row = PlaylistSongRow(song, i)
-            self.song_listbox.add(row)
-        self.show_all()
+            view_data['listbox'].add(row)
+        
+        view_data['box'].show_all()
+        
+        # Switch stack
+        self.current_view_index = next_view_index
+        self.right_stack.set_visible_child_name(f"playlist_{self.current_view_index}")
 
     def on_row_activated(self, listbox, row):
         # Play the whole playlist starting from this index
-        songs = self.playlist_manager.get_songs(self.current_playlist_name)
-        self.play_playlist_callback(songs, row.index)
+        if self.current_playlist_name:
+            songs = self.playlist_manager.get_songs(self.current_playlist_name)
+            self.play_playlist_callback(songs, row.index)
 
     def on_listbox_button_press(self, listbox, event):
         if event.button == 3: # Right click
             row = listbox.get_row_at_y(event.y)
-            if row:
+            if row and hasattr(row, 'song'):
                 self.show_song_context_menu(event, row.song)
             return True
         return False
@@ -256,7 +303,7 @@ class LibraryPage(Gtk.Box):
         menu.append(add_queue_item)
         
         remove_item = Gtk.MenuItem(label="Remove from Playlist")
-        if hasattr(self, 'current_playlist_name'):
+        if self.current_playlist_name:
             remove_item.connect("activate", lambda w, pn=self.current_playlist_name, s=song: self.on_remove_song(pn, s))
             menu.append(remove_item)
         
@@ -264,12 +311,12 @@ class LibraryPage(Gtk.Box):
         menu.popup_at_pointer(event)
 
     def on_play_all_clicked(self, widget):
-        if hasattr(self, 'current_playlist_name'):
+        if self.current_playlist_name:
             songs = self.playlist_manager.get_songs(self.current_playlist_name)
             self.play_playlist_callback(songs, 0)
 
     def on_shuffle_clicked(self, widget):
-        if hasattr(self, 'current_playlist_name'):
+        if self.current_playlist_name:
             songs = self.playlist_manager.get_songs(self.current_playlist_name).copy()
             if songs:
                 random.shuffle(songs)
