@@ -151,14 +151,15 @@ class MainWindow(Gtk.Window):
         if self.settings.get("pure_black", False):
             css += "window, stack, box, listbox, row { background-color: black !important; color: white; }"
             
-        provider = Gtk.CssProvider()
-        provider.load_from_data(css.encode())
-        Gtk.StyleContext.add_provider_for_screen(
-            Gdk.Screen.get_default(), 
-            provider, 
-            Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
-        )
-
+        if not hasattr(self, '_theme_provider'):
+            self._theme_provider = Gtk.CssProvider()
+            Gtk.StyleContext.add_provider_for_screen(
+                Gdk.Screen.get_default(), 
+                self._theme_provider, 
+                Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
+            )
+        
+        self._theme_provider.load_from_data(css.encode())
     def on_settings_changed(self, new_settings):
         self.settings = new_settings
         self.apply_settings()
