@@ -79,13 +79,28 @@ class PlayerBar(Gtk.Box):
         self.queue_popover.set_relative_to(self.queue_btn)
         self.queue_popover.set_position(Gtk.PositionType.TOP)
         
+        # Container cho Popover để tách biệt Header và ListBox cuộn
+        queue_vbox = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        self.queue_popover.add(queue_vbox)
+
+        # Tiêu đề cố định
+        header_label = Gtk.Label()
+        header_label.set_markup("<span size='large' weight='bold'>Playing Queue</span>")
+        header_label.set_xalign(0)
+        header_label.set_margin_top(10)
+        header_label.set_margin_bottom(10)
+        header_label.set_margin_start(15)
+        header_label.set_margin_end(15)
+        queue_vbox.pack_start(header_label, False, False, 0)
+        
         self.queue_listbox = Gtk.ListBox()
         self.queue_listbox.connect("row-activated", self.on_queue_row_activated)
+        self.queue_listbox.connect("button-press-event", self.on_queue_button_press)
         
         self.queue_scrolled = Gtk.ScrolledWindow()
         self.queue_scrolled.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
         self.queue_scrolled.add(self.queue_listbox)
-        self.queue_popover.add(self.queue_scrolled)
+        queue_vbox.pack_start(self.queue_scrolled, True, True, 0)
 
         # Volume Scale
         self.vol_adj = Gtk.Adjustment(100, 0, 100, 1, 10, 0)
@@ -149,28 +164,11 @@ class PlayerBar(Gtk.Box):
         for child in self.queue_listbox.get_children():
             self.queue_listbox.remove(child)
             
-        # Add Header
-        header_row = Gtk.ListBoxRow()
-        header_row.set_selectable(False)
-        header_row.set_activatable(False)
-        header_label = Gtk.Label()
-        header_label.set_markup("<span size='large' weight='bold'>Playing Queue</span>")
-        header_label.set_xalign(0)
-        header_label.set_margin_top(10)
-        header_label.set_margin_bottom(10)
-        header_label.set_margin_start(10)
-        header_label.set_margin_end(10)
-        header_row.add(header_label)
-        self.queue_listbox.add(header_row)
-        
         # Add Songs
         for i, song in enumerate(self.player.queue):
             is_active = (i == self.player.current_index)
             row = QueueRow(song, i, is_active)
             self.queue_listbox.add(row)
-        
-        # Re-connect right click
-        self.queue_listbox.connect("button-press-event", self.on_queue_button_press)
         
         window = self.get_toplevel()
         if isinstance(window, Gtk.Window):

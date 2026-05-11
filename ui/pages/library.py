@@ -43,7 +43,9 @@ class LibraryPage(Gtk.Box):
         header_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
         self.title_label = Gtk.Label()
         self.title_label.set_markup("<span size='large' weight='bold'>Select a playlist</span>")
-        header_box.pack_start(self.title_label, False, False, 0)
+        self.title_label.set_ellipsize(3) # End
+        self.title_label.set_xalign(0)
+        header_box.pack_start(self.title_label, True, True, 0)
 
         self.play_all_btn = Gtk.Button.new_from_icon_name("media-playback-start", Gtk.IconSize.BUTTON)
         self.play_all_btn.set_tooltip_text("Play All")
@@ -62,12 +64,48 @@ class LibraryPage(Gtk.Box):
         self.song_listbox = Gtk.ListBox()
         self.song_listbox.connect("row-activated", self.on_row_activated)
         self.song_listbox.connect("button-press-event", self.on_listbox_button_press)
-        right_box.pack_start(self.song_listbox, True, True, 0)
+        
+        # Add Scroll for songs
+        song_scroll = Gtk.ScrolledWindow()
+        song_scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        song_scroll.add(self.song_listbox)
+        right_box.pack_start(song_scroll, True, True, 0)
         
         self.pack_start(right_box, True, True, 0)
 
+        self.current_playlist_name = None
         self.refresh_playlists()
+        self.playlist_manager.add_callback(self.on_playlists_changed)
         self.show_all()
+
+    def on_playlists_changed(self):
+        # UI updates must happen on the main thread
+        from gi.repository import GLib
+        GLib.idle_add(self._refresh_ui_on_change)
+
+    def _refresh_ui_on_change(self):
+        # Target name to restore
+        target_name = self.current_playlist_name
+        
+        # Fallback to selection if current_playlist_name isn't set
+        if not target_name:
+            selected_row = self.pl_listbox.get_selected_row()
+            if selected_row:
+                target_name = selected_row.get_child().get_text()
+
+        # Block signals to prevent recursion/jitter during list clearing
+        self.pl_listbox.handler_block_by_func(self.on_playlist_selected)
+        self.refresh_playlists()
+        self.pl_listbox.handler_unblock_by_func(self.on_playlist_selected)
+
+        # Restore selection and refresh song list
+        if target_name:
+            for row in self.pl_listbox.get_children():
+                if row.get_child().get_text() == target_name:
+                    self.pl_listbox.select_row(row)
+                    # Manually trigger song list refresh to ensure it's up to date
+                    self.on_playlist_selected(self.pl_listbox, row)
+                    break
 
     def on_playlist_listbox_button_press(self, listbox, event):
         if event.button == 3: # Right click
@@ -253,8 +291,6 @@ class LibraryPage(Gtk.Box):
             songs = self.playlist_manager.get_songs(playlist_name)
             songs[:] = [s for s in songs if s['id'] != song['id']]
             self.playlist_manager.save()
-            # Refresh the song list
-            self.on_playlist_selected(self.pl_listbox, self.pl_listbox.get_selected_row())
         
         dialog.destroy()
 
@@ -273,6 +309,7 @@ class PlaylistSongRow(Gtk.ListBoxRow):
 
         label = Gtk.Label(label=song['title'])
         label.set_xalign(0)
+        label.set_ellipsize(3) # End
         hbox.pack_start(label, True, True, 0)
         
         duration = song.get('duration')

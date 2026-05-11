@@ -6,6 +6,17 @@ class PlaylistManager:
         os.makedirs(os.path.dirname(storage_path), exist_ok=True)
         self.storage_path = storage_path
         self.playlists = self.load()
+        self.callbacks = []
+
+    def add_callback(self, callback):
+        self.callbacks.append(callback)
+
+    def _notify_change(self):
+        for callback in self.callbacks:
+            try:
+                callback()
+            except Exception as e:
+                print(f"Error in playlist callback: {e}")
 
     def load(self):
         if os.path.exists(self.storage_path):
@@ -19,6 +30,7 @@ class PlaylistManager:
     def save(self):
         with open(self.storage_path, 'w') as f:
             json.dump(self.playlists, f, indent=4)
+        self._notify_change()
 
     def create_playlist(self, name):
         if name not in self.playlists:
