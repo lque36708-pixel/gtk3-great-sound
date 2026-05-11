@@ -129,7 +129,7 @@ class SettingsPage(Gtk.ScrolledWindow):
         name = Gtk.Label()
         name.set_markup("<span size='large' weight='bold'>Great Sound</span>")
         
-        version = Gtk.Label(label="Version 1.0.1")
+        version = Gtk.Label(label="Version 1.0.2")
         version.set_opacity(0.5)
         
         author = Gtk.Label(label="Developed by Quoc Hung")

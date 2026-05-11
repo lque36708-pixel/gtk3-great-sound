@@ -238,11 +238,25 @@ class LibraryPage(Gtk.Box):
                 self.play_playlist_callback(songs, 0)
 
     def on_remove_song(self, playlist_name, song):
-        songs = self.playlist_manager.get_songs(playlist_name)
-        songs[:] = [s for s in songs if s['id'] != song['id']]
-        self.playlist_manager.save()
-        # Refresh the song list
-        self.on_playlist_selected(self.pl_listbox, self.pl_listbox.get_selected_row())
+        # Confirmation Dialog
+        dialog = Gtk.MessageDialog(
+            transient_for=self.get_toplevel(),
+            flags=0,
+            message_type=Gtk.MessageType.QUESTION,
+            buttons=Gtk.ButtonsType.OK_CANCEL,
+            text="Remove Song"
+        )
+        dialog.format_secondary_text(f"Are you sure you want to remove '{song['title']}' from '{playlist_name}'?")
+        
+        response = dialog.run()
+        if response == Gtk.ResponseType.OK:
+            songs = self.playlist_manager.get_songs(playlist_name)
+            songs[:] = [s for s in songs if s['id'] != song['id']]
+            self.playlist_manager.save()
+            # Refresh the song list
+            self.on_playlist_selected(self.pl_listbox, self.pl_listbox.get_selected_row())
+        
+        dialog.destroy()
 
 class PlaylistSongRow(Gtk.ListBoxRow):
     def __init__(self, song, index):

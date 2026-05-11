@@ -145,38 +145,47 @@ class PlayerBar(Gtk.Box):
             self.loop_btn.set_tooltip_text("Loop: One")
 
     def on_queue_clicked(self, widget):
+        # Clear existing rows
         for child in self.queue_listbox.get_children():
             self.queue_listbox.remove(child)
+            
+        # Add Header
+        header_row = Gtk.ListBoxRow()
+        header_row.set_selectable(False)
+        header_row.set_activatable(False)
+        header_label = Gtk.Label()
+        header_label.set_markup("<span size='large' weight='bold'>Playing Queue</span>")
+        header_label.set_xalign(0)
+        header_label.set_margin_top(10)
+        header_label.set_margin_bottom(10)
+        header_label.set_margin_start(10)
+        header_label.set_margin_end(10)
+        header_row.add(header_label)
+        self.queue_listbox.add(header_row)
+        
+        # Add Songs
         for i, song in enumerate(self.player.queue):
-            row = Gtk.ListBoxRow()
-            row.song = song
-            label = Gtk.Label(label=song['title'])
-            label.set_xalign(0)
-            label.set_margin_top(5)
-            label.set_margin_bottom(5)
-            label.set_margin_start(10)
-            label.set_margin_end(10)
-            if i == self.player.current_index:
-                label.set_markup(f"<span foreground='#2196F3'><b>▶ {song['title']}</b></span>")
-            row.add(label)
+            is_active = (i == self.player.current_index)
+            row = QueueRow(song, i, is_active)
             self.queue_listbox.add(row)
         
+        # Re-connect right click
         self.queue_listbox.connect("button-press-event", self.on_queue_button_press)
         
         window = self.get_toplevel()
         if isinstance(window, Gtk.Window):
             win_w, win_h = window.get_size()
-            pop_w = min(400, win_w * 0.7)
-            pop_h = min(450, win_h * 0.6)
+            pop_w = min(450, win_w * 0.8)
+            pop_h = min(500, win_h * 0.7)
             self.queue_scrolled.set_min_content_width(pop_w)
             self.queue_scrolled.set_min_content_height(pop_h)
-            self.queue_listbox.set_size_request(pop_w, -1)
+        
         self.queue_popover.show_all()
 
     def on_queue_button_press(self, listbox, event):
         if event.button == 3: # Right click
             row = listbox.get_row_at_y(event.y)
-            if row:
+            if row and hasattr(row, 'song'):
                 self.show_queue_context_menu(event, row)
             return True
         return False
@@ -205,9 +214,9 @@ class PlayerBar(Gtk.Box):
             self.on_queue_clicked(None)
 
     def on_queue_row_activated(self, listbox, row):
-        index = row.get_index()
-        self.player.play_at_index(index)
-        self.queue_popover.popdown()
+        if hasattr(row, 'index'):
+            self.player.play_at_index(row.index)
+            self.queue_popover.popdown()
 
     def update_progress(self, current_time):
         if not self.is_seeking:
@@ -263,3 +272,54 @@ class PlayerBar(Gtk.Box):
         self.scale.set_value(0)
         self.current_duration = 0
         self.time_label.set_text("00:00 / --:--")
+
+class QueueRow(Gtk.ListBoxRow):
+    def __init__(self, song, index, is_active):
+        super().__init__()
+        self.song = song
+        self.index = index
+        
+        hbox = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+        hbox.set_margin_top(8)
+        hbox.set_margin_bottom(8)
+        hbox.set_margin_start(8)
+        hbox.set_margin_end(8)
+        self.add(hbox)
+        
+        # Status Icon/Index
+        if is_active:
+            status_icon = Gtk.Image.new_from_icon_name("media-playback-start-symbolic", Gtk.IconSize.MENU)
+            status_icon.get_style_context().add_class("active-song-icon")
+            hbox.pack_start(status_icon, False, False, 5)
+        else:
+            idx_label = Gtk.Label(label=str(index + 1))
+            idx_label.set_opacity(0.5)
+            idx_label.set_size_request(20, -1)
+            hbox.pack_start(idx_label, False, False, 5)
+            
+        # Info Box (Title + Uploader)
+        vbox = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+        hbox.pack_start(vbox, True, True, 0)
+        
+        title_label = Gtk.Label()
+        title_label.set_ellipsize(3) # End
+        title_label.set_xalign(0)
+        if is_active:
+            title_label.set_markup(f"<span foreground='#2196F3' weight='bold'>{song['title']}</span>")
+        else:
+            title_label.set_text(song['title'])
+        vbox.pack_start(title_label, True, True, 0)
+        
+        uploader_label = Gtk.Label(label=song.get('uploader', 'Unknown'))
+        uploader_label.set_xalign(0)
+        uploader_label.set_opacity(0.6)
+        uploader_label.get_style_context().add_class("dim-label")
+        vbox.pack_start(uploader_label, True, True, 0)
+        
+        # Duration
+        duration = song.get('duration')
+        if duration:
+            m, s = divmod(duration, 60)
+            dur_label = Gtk.Label(label=f"{m:02}:{s:02}")
+            dur_label.set_opacity(0.5)
+            hbox.pack_end(dur_label, False, False, 5)

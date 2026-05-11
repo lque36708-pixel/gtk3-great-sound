@@ -1,7 +1,8 @@
 import gi
 gi.require_version('Gtk', '3.0')
+gi.require_version('Gdk', '3.0')
 gi.require_version('Notify', '0.7')
-from gi.repository import Gtk, GLib, Notify
+from gi.repository import Gtk, Gdk, GLib, Notify
 
 from ui.sidebar import Sidebar
 from ui.player_bar import PlayerBar
@@ -93,11 +94,33 @@ class MainWindow(Gtk.Window):
         self.apply_theme()
 
     def apply_theme(self):
+        css = """
+            button { 
+                border-radius: 8px; 
+                padding: 4px 8px;
+            }
+            entry { 
+                border-radius: 8px; 
+            }
+            listbox row { 
+                border-radius: 6px; 
+                margin: 2px 5px;
+            }
+            scale contents trough slider {
+                border-radius: 10px;
+            }
+        """
+        
         if self.settings.get("pure_black", False):
-            css = "window, stack, box, listbox, row { background-color: black !important; }"
-            provider = Gtk.CssProvider()
-            provider.load_from_data(css.encode())
-            Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(), provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+            css += "window, stack, box, listbox, row { background-color: black !important; color: white; }"
+            
+        provider = Gtk.CssProvider()
+        provider.load_from_data(css.encode())
+        Gtk.StyleContext.add_provider_for_screen(
+            Gdk.Screen.get_default(), 
+            provider, 
+            Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
+        )
 
     def on_settings_changed(self, new_settings):
         self.settings = new_settings
