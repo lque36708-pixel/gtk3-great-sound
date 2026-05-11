@@ -263,10 +263,30 @@ class PlaylistSongRow(Gtk.ListBoxRow):
         super().__init__()
         self.song = song
         self.index = index
+        
+        hbox = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+        hbox.set_margin_top(10)
+        hbox.set_margin_bottom(10)
+        hbox.set_margin_start(10)
+        hbox.set_margin_end(10)
+        self.add(hbox)
+
         label = Gtk.Label(label=song['title'])
         label.set_xalign(0)
-        label.set_margin_top(10)
-        label.set_margin_bottom(10)
-        label.set_margin_start(10)
-        label.set_margin_end(10)
-        self.add(label)
+        hbox.pack_start(label, True, True, 0)
+        
+        duration = song.get('duration')
+        if duration:
+            try:
+                d = int(duration)
+                h, rem = divmod(d, 3600)
+                m, s = divmod(rem, 60)
+                if h > 0:
+                    time_str = f"{h}:{m:02}:{s:02}"
+                else:
+                    time_str = f"{m}:{s:02}"
+                dur_label = Gtk.Label(label=time_str)
+                dur_label.set_opacity(0.6)
+                hbox.pack_end(dur_label, False, False, 0)
+            except (ValueError, TypeError):
+                pass

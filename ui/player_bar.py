@@ -175,12 +175,18 @@ class PlayerBar(Gtk.Box):
         window = self.get_toplevel()
         if isinstance(window, Gtk.Window):
             win_w, win_h = window.get_size()
-            pop_w = min(450, win_w * 0.8)
+            pop_w = min(550, win_w * 0.9)
             pop_h = min(500, win_h * 0.7)
+
+            # Ép chiều rộng cho cả ScrolledWindow và ListBox
             self.queue_scrolled.set_min_content_width(pop_w)
             self.queue_scrolled.set_min_content_height(pop_h)
-        
+            self.queue_listbox.set_size_request(pop_w, -1)
+
+        self.queue_popover.set_transitions_enabled(True)
         self.queue_popover.show_all()
+        self.queue_popover.popup()
+
 
     def on_queue_button_press(self, listbox, event):
         if event.button == 3: # Right click
@@ -319,7 +325,17 @@ class QueueRow(Gtk.ListBoxRow):
         # Duration
         duration = song.get('duration')
         if duration:
-            m, s = divmod(duration, 60)
-            dur_label = Gtk.Label(label=f"{m:02}:{s:02}")
-            dur_label.set_opacity(0.5)
-            hbox.pack_end(dur_label, False, False, 5)
+            try:
+                d = int(duration)
+                h, rem = divmod(d, 3600)
+                m, s = divmod(rem, 60)
+                if h > 0:
+                    time_str = f"{h}:{m:02}:{s:02}"
+                else:
+                    time_str = f"{m}:{s:02}"
+                dur_label = Gtk.Label(label=time_str)
+                dur_label.set_opacity(0.5)
+                dur_label.set_margin_end(15) # Thêm khoảng trống 15px để né thanh cuộn
+                hbox.pack_end(dur_label, False, False, 0)
+            except (ValueError, TypeError):
+                pass

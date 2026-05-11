@@ -140,8 +140,18 @@ class SongRow(Gtk.ListBoxRow):
         
         duration = song.get('duration')
         if duration:
-            min, sec = divmod(duration, 60)
-            dur_label = Gtk.Label(label=f"{min:02}:{sec:02}")
-            box.pack_start(dur_label, False, False, 0)
+            try:
+                d = int(duration)
+                h, rem = divmod(d, 3600)
+                m, s = divmod(rem, 60)
+                if h > 0:
+                    time_str = f"{h}:{m:02}:{s:02}"
+                else:
+                    time_str = f"{m}:{s:02}"
+                dur_label = Gtk.Label(label=time_str)
+                dur_label.set_opacity(0.6)
+                box.pack_start(dur_label, False, False, 0)
+            except (ValueError, TypeError):
+                pass
             
         self.add(box)
